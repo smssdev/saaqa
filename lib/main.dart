@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -10,13 +11,20 @@ import 'screens/splash_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 
-// Entry point للـ Overlay
+// Entry point للـ Overlay - مهم جداً
 @pragma("vm:entry-point")
 void overlayMain() {
-  runApp(const MaterialApp(
-    debugShowCheckedModeBanner: false,
-    home: _OverlayBubble(),
-  ));
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(),
+      home: const Material(
+        color: Colors.transparent,
+        child: _OverlayBubble(),
+      ),
+    ),
+  );
 }
 
 class _OverlayBubble extends StatefulWidget {
@@ -38,9 +46,10 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
   void initState() {
     super.initState();
     _pulseController = AnimationController(vsync: this, duration: const Duration(seconds: 1))..repeat(reverse: true);
-    
+
+    // الاستماع للبيانات من التطبيق الرئيسي
     FlutterOverlayWindow.overlayListener.listen((data) {
-      if (data is Map) {
+      if (data is Map && mounted) {
         setState(() {
           _progress = (data['progress'] ?? 0).toDouble();
           _speed = data['speed'] ?? '';
@@ -62,10 +71,11 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
     return GestureDetector(
       onTap: () => setState(() => _isExpanded = !_isExpanded),
       onDoubleTap: () => FlutterOverlayWindow.closeOverlay(),
+      onLongPress: () => FlutterOverlayWindow.closeOverlay(),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        width: _isExpanded ? 200 : 65,
-        height: _isExpanded ? 120 : 65,
+        width: _isExpanded ? 200 : 70,
+        height: _isExpanded ? 130 : 70,
         child: _isExpanded ? _expandedView() : _collapsedView(),
       ),
     );
@@ -75,13 +85,20 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
     return AnimatedBuilder(
       animation: _pulseController,
       builder: (_, __) => Container(
+        width: 70,
+        height: 70,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFFFFD93D), Color(0xFFFF8C00)]),
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFFD93D), Color(0xFFFF8C00)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
               color: const Color(0xFFFFD93D).withOpacity(0.5 + _pulseController.value * 0.3),
-              blurRadius: 20 + _pulseController.value * 10,
+              blurRadius: 15 + _pulseController.value * 10,
+              spreadRadius: 2,
             ),
           ],
         ),
@@ -90,7 +107,8 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
           children: [
             if (_isDownloading)
               SizedBox(
-                width: 60, height: 60,
+                width: 65,
+                height: 65,
                 child: CircularProgressIndicator(
                   value: _progress,
                   strokeWidth: 4,
@@ -100,11 +118,18 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
               ),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('⚡', style: TextStyle(fontSize: 22)),
+                const Text('⚡', style: TextStyle(fontSize: 24)),
                 if (_isDownloading)
-                  Text('${(_progress * 100).toInt()}%',
-                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                  Text(
+                    '${(_progress * 100).toInt()}%',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
               ],
             ),
           ],
@@ -117,24 +142,41 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1A1F38), Color(0xFF0A0E21)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1A1F38), Color(0xFF0A0E21)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFFFD93D).withOpacity(0.5), width: 2),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 15)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               const Text('⚡', style: TextStyle(fontSize: 18)),
               const SizedBox(width: 8),
-              Text('الصاعقة', style: GoogleFonts.cairo(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+              Text(
+                'الصاعقة',
+                style: GoogleFonts.cairo(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           if (_fileName.isNotEmpty)
-            Text(_fileName, style: GoogleFonts.cairo(color: Colors.white70, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              _fileName,
+              style: GoogleFonts.cairo(color: Colors.white70, fontSize: 10),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -149,8 +191,21 @@ class _OverlayBubbleState extends State<_OverlayBubble> with SingleTickerProvide
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${(_progress * 100).toStringAsFixed(1)}%', style: GoogleFonts.cairo(color: const Color(0xFFFFD93D), fontSize: 11, fontWeight: FontWeight.bold)),
-              Text(_speed, style: GoogleFonts.cairo(color: const Color(0xFF00E676), fontSize: 11)),
+              Text(
+                '${(_progress * 100).toStringAsFixed(1)}%',
+                style: GoogleFonts.cairo(
+                  color: const Color(0xFFFFD93D),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                _speed,
+                style: GoogleFonts.cairo(
+                  color: const Color(0xFF00E676),
+                  fontSize: 11,
+                ),
+              ),
             ],
           ),
         ],
@@ -219,17 +274,19 @@ class _AlSaaqaAppState extends State<AlSaaqaApp> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => DownloadProvider(),
-      child: MaterialApp(
-        title: AppTheme.appName,
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const SplashScreen(),
-        builder: (context, child) {
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: child!,
-          );
-        },
+      child: WithForegroundTask(
+        child: MaterialApp(
+          title: AppTheme.appName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.darkTheme,
+          home: const SplashScreen(),
+          builder: (context, child) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: child!,
+            );
+          },
+        ),
       ),
     );
   }

@@ -3,4 +3,5 @@
     <color name="splash_background">#0A0E21</color>
     <color name="primary">#6C63FF</color>
     <color name="accent_yellow">#FFD93D</color>
+	<color name="ic_launcher_background">#6739B7</color>
 </resources>

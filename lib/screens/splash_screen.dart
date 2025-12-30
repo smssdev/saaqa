@@ -50,6 +50,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       body: Container(
+        width: double.infinity,
+        height: double.infinity,
         decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment.center,
@@ -62,41 +64,46 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         ),
         child: SafeArea(
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const Spacer(flex: 2),
-              
+
               // أيقونة الصاعقة
-              _buildLightningIcon(),
-              
+              Center(child: _buildLightningIcon()),
+
               const SizedBox(height: 30),
-              
+
               // اسم التطبيق
-              _buildAppName(),
-              
+              Center(child: _buildAppName()),
+
               const SizedBox(height: 12),
-              
+
               // الشعار
-              Text(
-                AppTheme.appSlogan,
-                style: GoogleFonts.cairo(
-                  fontSize: 18,
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ).animate()
-                .fadeIn(delay: 800.ms, duration: 600.ms)
-                .slideY(begin: 0.3, end: 0),
-              
+              Center(
+                child: Text(
+                  AppTheme.appSlogan,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.cairo(
+                    fontSize: 18,
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ).animate()
+                  .fadeIn(delay: 800.ms, duration: 600.ms)
+                  .slideY(begin: 0.3, end: 0),
+              ),
+
               const Spacer(flex: 2),
-              
+
               // شريط التحميل
-              _buildLoadingIndicator(),
-              
+              Center(child: _buildLoadingIndicator()),
+
               const SizedBox(height: 40),
-              
+
               // اسم المطور
-              _buildDeveloperInfo(),
-              
+              Center(child: _buildDeveloperInfo()),
+
               const SizedBox(height: 30),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:open_file/open_file.dart';
 import '../models/download_task.dart';
 import '../theme/app_theme.dart';
+import 'chunk_visualizer.dart';
 
 class DownloadCard extends StatelessWidget {
   final DownloadTask task;
@@ -245,44 +246,74 @@ class DownloadCard extends StatelessWidget {
   Widget _buildProgress() {
     return Column(
       children: [
-        // شريط التقدم
-        Stack(
-          children: [
-            Container(
-              height: 8,
-              decoration: BoxDecoration(
-                color: AppTheme.cardDark,
-                borderRadius: BorderRadius.circular(4),
+        // عرض الأجزاء إذا كانت موجودة
+        if (task.chunks.isNotEmpty) ...[
+          ChunkVisualizer(
+            chunks: task.chunks,
+            totalSize: task.totalSize ?? 1,
+          ),
+          const SizedBox(height: 8),
+          // معلومات الأجزاء
+          Row(
+            children: [
+              const Icon(Icons.segment, color: AppTheme.accentYellow, size: 14),
+              const SizedBox(width: 4),
+              Text(
+                '${task.chunks.where((c) => c.status == ChunkStatus.completed).length}/${task.chunks.length} جزء',
+                style: GoogleFonts.cairo(color: AppTheme.textMuted, fontSize: 10),
               ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: 8,
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: task.progress.clamp(0.0, 1.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: task.status == DownloadStatus.paused 
-                        ? const LinearGradient(colors: [AppTheme.warningColor, AppTheme.accentOrange])
-                        : AppTheme.downloadGradient,
-                    borderRadius: BorderRadius.circular(4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (task.status == DownloadStatus.paused 
-                            ? AppTheme.warningColor 
-                            : AppTheme.electricBlue).withOpacity(0.5),
-                        blurRadius: 8,
-                      ),
-                    ],
+              const Spacer(),
+              Text(
+                task.formattedSpeed,
+                style: GoogleFonts.cairo(
+                  color: AppTheme.successColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ] else ...[
+          // شريط التقدم العادي
+          Stack(
+            children: [
+              Container(
+                height: 8,
+                decoration: BoxDecoration(
+                  color: AppTheme.cardDark,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                height: 8,
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: task.progress.clamp(0.0, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: task.status == DownloadStatus.paused
+                          ? const LinearGradient(colors: [AppTheme.warningColor, AppTheme.accentOrange])
+                          : AppTheme.downloadGradient,
+                      borderRadius: BorderRadius.circular(4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (task.status == DownloadStatus.paused
+                              ? AppTheme.warningColor
+                              : AppTheme.electricBlue).withOpacity(0.5),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+
         // الإحصائيات
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

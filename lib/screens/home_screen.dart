@@ -39,25 +39,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _handleUrl(String url) async {
     if (url.trim().isEmpty) return;
-    
+
     setState(() => _isLoading = true);
-    
+
     try {
       final provider = context.read<DownloadProvider>();
       final videoInfo = await provider.getVideoInfo(url.trim());
-      
+
       if (!mounted) return;
-      
+
       final quality = await QualitySelector.show(context, videoInfo);
-      
+
       if (quality != null && mounted) {
-        String ext = quality.isAudioOnly 
+        String ext = quality.isAudioOnly
             ? (quality.format == 'mp3' ? '.mp3' : '.m4a')
             : '.${quality.format}';
-        
+
         String fileName = videoInfo.title;
         if (!fileName.endsWith(ext)) fileName += ext;
-        
+
         await provider.addDownload(
           url: url,
           fileName: fileName,
@@ -67,8 +67,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           downloadUrl: quality.url,
           totalSize: quality.size,
           isAudio: quality.isAudioOnly,
+          videoId: videoInfo.id,
+          qualityHeight: quality.height,
         );
-        
+
         _urlController.clear();
         _showSnackbar('بدأ التحميل ⚡', AppTheme.successColor);
       }
@@ -396,33 +398,71 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   Future<void> _toggleBubble(DownloadProvider p) async {
     if (!p.bubbleEnabled) {
-      if (!await FlutterOverlayWindow.isPermissionGranted()) {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            backgroundColor: AppTheme.surfaceDark,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                const Text('🫧', style: TextStyle(fontSize: 28)),
-                const SizedBox(width: 10),
-                Text('الفقاعة العائمة', style: GoogleFonts.cairo(color: AppTheme.textPrimary)),
-              ],
-            ),
-            content: Text(
-              'تتيح لك الفقاعة العائمة التحميل من أي تطبيق ومتابعة التقدم مباشرة!',
-              style: GoogleFonts.cairo(color: AppTheme.textSecondary),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: Text('إلغاء', style: GoogleFonts.cairo())),
-              ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text('تفعيل', style: GoogleFonts.cairo())),
+      // عرض رسالة توضيحية قبل طلب الإذن
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          backgroundColor: AppTheme.surfaceDark,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Text('🫧', style: TextStyle(fontSize: 28)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('الفقاعة العائمة', style: GoogleFonts.cairo(color: AppTheme.textPrimary)),
+              ),
             ],
           ),
-        );
-        if (ok != true) return;
-      }
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'تتيح لك الفقاعة العائمة:',
+                style: GoogleFonts.cairo(color: AppTheme.textPrimary, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '• متابعة تقدم التحميل من أي تطبيق\n'
+                '• التحكم في التحميل بضغطة واحدة\n'
+                '• ستظهر فوق جميع التطبيقات',
+                style: GoogleFonts.cairo(color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'سيُطلب منك السماح بـ "العرض فوق التطبيقات"',
+                style: GoogleFonts.cairo(color: AppTheme.accentYellow, fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text('إلغاء', style: GoogleFonts.cairo()),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryColor,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('تفعيل', style: GoogleFonts.cairo()),
+            ),
+          ],
+        ),
+      );
+
+      if (ok != true) return;
     }
-    p.setBubbleEnabled(!p.bubbleEnabled);
+
+    await p.setBubbleEnabled(!p.bubbleEnabled);
+
+    // إظهار رسالة تأكيد
+    if (mounted) {
+      _showSnackbar(
+        p.bubbleEnabled ? 'تم تفعيل الفقاعة العائمة 🫧' : 'تم إيقاف الفقاعة العائمة',
+        p.bubbleEnabled ? AppTheme.successColor : AppTheme.textMuted,
+      );
+    }
   }
 }
 

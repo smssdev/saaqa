@@ -13,7 +13,7 @@ enum MediaType { video, audio }
 
 class DownloadTask {
   final String id;
-  final String url;
+  final String url; // رابط التحميل المباشر
   final String fileName;
   final String? thumbnailUrl;
   final DownloadType type;
@@ -23,7 +23,13 @@ class DownloadTask {
   final String? quality;
   final String? resolution;
   final DateTime createdAt;
-  
+
+  // للحفاظ على الرابط الأصلي وجلب رابط جديد عند الحاجة
+  final String? originalUrl; // رابط يوتيوب الأصلي
+  final String? videoId; // معرف الفيديو
+  final int? qualityHeight; // ارتفاع الجودة المختارة
+  final bool? isAudioOnly; // هل صوت فقط
+
   int downloadedSize;
   DownloadStatus status;
   double progress;
@@ -32,10 +38,13 @@ class DownloadTask {
   DateTime? completedAt;
   DateTime? startedAt;
   int retryCount;
-  
+
   // للاستئناف
   String? tempFilePath;
   int resumePosition;
+
+  // تتبع الأجزاء المتوازية
+  List<ChunkProgress> chunks;
 
   DownloadTask({
     required this.id,
@@ -49,6 +58,10 @@ class DownloadTask {
     this.quality,
     this.resolution,
     required this.createdAt,
+    this.originalUrl,
+    this.videoId,
+    this.qualityHeight,
+    this.isAudioOnly,
     this.downloadedSize = 0,
     this.status = DownloadStatus.queued,
     this.progress = 0.0,
@@ -59,7 +72,8 @@ class DownloadTask {
     this.retryCount = 0,
     this.tempFilePath,
     this.resumePosition = 0,
-  });
+    List<ChunkProgress>? chunks,
+  }) : chunks = chunks ?? [];
 
   String get formattedSpeed {
     if (speed < 1024) return '${speed.toStringAsFixed(0)} B/s';
@@ -108,6 +122,7 @@ class DownloadTask {
   bool get canResume => status == DownloadStatus.paused || status == DownloadStatus.failed;
 
   DownloadTask copyWith({
+    String? url,
     int? downloadedSize,
     DownloadStatus? status,
     double? progress,
@@ -117,11 +132,24 @@ class DownloadTask {
     DateTime? startedAt,
     int? retryCount,
     int? resumePosition,
+    List<ChunkProgress>? chunks,
   }) {
     return DownloadTask(
-      id: id, url: url, fileName: fileName, thumbnailUrl: thumbnailUrl,
-      type: type, mediaType: mediaType, savePath: savePath, totalSize: totalSize,
-      quality: quality, resolution: resolution, createdAt: createdAt,
+      id: id,
+      url: url ?? this.url,
+      fileName: fileName,
+      thumbnailUrl: thumbnailUrl,
+      type: type,
+      mediaType: mediaType,
+      savePath: savePath,
+      totalSize: totalSize,
+      quality: quality,
+      resolution: resolution,
+      createdAt: createdAt,
+      originalUrl: originalUrl,
+      videoId: videoId,
+      qualityHeight: qualityHeight,
+      isAudioOnly: isAudioOnly,
       downloadedSize: downloadedSize ?? this.downloadedSize,
       status: status ?? this.status,
       progress: progress ?? this.progress,
@@ -132,27 +160,51 @@ class DownloadTask {
       retryCount: retryCount ?? this.retryCount,
       tempFilePath: tempFilePath,
       resumePosition: resumePosition ?? this.resumePosition,
+      chunks: chunks ?? this.chunks,
     );
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id, 'url': url, 'fileName': fileName, 'thumbnailUrl': thumbnailUrl,
-    'type': type.index, 'mediaType': mediaType.index, 'savePath': savePath,
-    'totalSize': totalSize, 'quality': quality, 'resolution': resolution,
-    'createdAt': createdAt.toIso8601String(), 'downloadedSize': downloadedSize,
-    'status': status.index, 'progress': progress, 'retryCount': retryCount,
-    'resumePosition': resumePosition, 'tempFilePath': tempFilePath,
+    'id': id,
+    'url': url,
+    'fileName': fileName,
+    'thumbnailUrl': thumbnailUrl,
+    'type': type.index,
+    'mediaType': mediaType.index,
+    'savePath': savePath,
+    'totalSize': totalSize,
+    'quality': quality,
+    'resolution': resolution,
+    'createdAt': createdAt.toIso8601String(),
+    'originalUrl': originalUrl,
+    'videoId': videoId,
+    'qualityHeight': qualityHeight,
+    'isAudioOnly': isAudioOnly,
+    'downloadedSize': downloadedSize,
+    'status': status.index,
+    'progress': progress,
+    'retryCount': retryCount,
+    'resumePosition': resumePosition,
+    'tempFilePath': tempFilePath,
     'completedAt': completedAt?.toIso8601String(),
   };
 
   factory DownloadTask.fromJson(Map<String, dynamic> json) => DownloadTask(
-    id: json['id'], url: json['url'], fileName: json['fileName'],
+    id: json['id'],
+    url: json['url'],
+    fileName: json['fileName'],
     thumbnailUrl: json['thumbnailUrl'],
     type: DownloadType.values[json['type'] ?? 0],
     mediaType: MediaType.values[json['mediaType'] ?? 0],
-    savePath: json['savePath'], totalSize: json['totalSize'],
-    quality: json['quality'], resolution: json['resolution'],
+    savePath: json['savePath'],
+    totalSize: json['totalSize'],
+    quality: json['quality'],
+    resolution: json['resolution'],
     createdAt: DateTime.parse(json['createdAt']),
+    originalUrl: json['originalUrl'],
+    videoId: json['videoId'],
+    qualityHeight: json['qualityHeight'],
+    isAudioOnly: json['isAudioOnly'],
     downloadedSize: json['downloadedSize'] ?? 0,
     status: DownloadStatus.values[json['status'] ?? 0],
     progress: (json['progress'] ?? 0.0).toDouble(),
@@ -173,6 +225,7 @@ class VideoQuality {
   final bool isAudioOnly;
   final String format;
   final int? bitrate;
+  final int? height; // لاستخدامه لجلب رابط جديد
 
   VideoQuality({
     required this.label,
@@ -184,6 +237,7 @@ class VideoQuality {
     this.isAudioOnly = false,
     this.format = 'mp4',
     this.bitrate,
+    this.height,
   });
 
   String get formattedSize {
@@ -220,3 +274,42 @@ class VideoInfo {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
+
+/// تتبع تقدم جزء واحد من التحميل المتوازي
+class ChunkProgress {
+  final int index;
+  final int start;
+  final int end;
+  int downloaded;
+  ChunkStatus status;
+
+  ChunkProgress({
+    required this.index,
+    required this.start,
+    required this.end,
+    this.downloaded = 0,
+    this.status = ChunkStatus.pending,
+  });
+
+  int get totalSize => end - start + 1;
+  double get progress => totalSize > 0 ? downloaded / totalSize : 0;
+  bool get isComplete => downloaded >= totalSize;
+
+  Map<String, dynamic> toJson() => {
+    'index': index,
+    'start': start,
+    'end': end,
+    'downloaded': downloaded,
+    'status': status.index,
+  };
+
+  factory ChunkProgress.fromJson(Map<String, dynamic> json) => ChunkProgress(
+    index: json['index'],
+    start: json['start'],
+    end: json['end'],
+    downloaded: json['downloaded'] ?? 0,
+    status: ChunkStatus.values[json['status'] ?? 0],
+  );
+}
+
+enum ChunkStatus { pending, downloading, completed, failed }
